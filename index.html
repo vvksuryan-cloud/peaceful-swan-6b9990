@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Conduit — Payment Orchestration Engine</title>
+<meta name="description" content="Enterprise payment orchestration: gate, score, select and execute across 31 global rails with revenue and benefits per route.">
+<meta name="theme-color" content="#0B0E1A">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Conduit">
+<style>
+:root{
+  --ink:#0B0E1A; --ink-2:#10142A; --ink-3:#171C36;
+  --surface:#FBFBFD; --card:#FFFFFF; --line:#E9EAEF; --line-2:#F0F1F5;
+  --text:#14161F; --text-2:#646B7A; --text-3:#9097A6;
+  --inv:#EEF1F8; --inv-2:#A6AECB; --inv-3:#6B7494; --inv-line:rgba(255,255,255,.09);
+  --accent:#5A5BF0; --accent-2:#8B5CF6; --accent-soft:#EEEEFE;
+  --mint:#15C6A0; --amber:#F5A623; --rose:#FF5E8A; --cyan:#37C5F0; --red:#F0596B;
+  --grad:linear-gradient(135deg,#5A5BF0 0%,#8B5CF6 55%,#A855F7 100%);
+  --f-internal:#7A8699; --f-batch:#3B82F6; --f-instant:#15C6A0; --f-wire:#F5A623;
+  --f-chips:#E8890C; --f-xborder:#8B5CF6; --f-xlocal:#A78BFA; --f-card:#FF5E8A;
+  --f-tokenized:#37C5F0; --f-stablecoin:#22C9D6; --f-checks:#A0A7B6;
+  --font:-apple-system,"SF Pro Display","SF Pro Text","Inter",system-ui,"Segoe UI",sans-serif;
+  --mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
+  --r:16px; --r-sm:10px; --r-lg:22px;
+  --sh-sm:0 1px 2px rgba(16,20,40,.06),0 1px 3px rgba(16,20,40,.05);
+  --sh:0 4px 16px rgba(16,20,40,.06),0 2px 6px rgba(16,20,40,.04);
+  --sh-lg:0 24px 60px rgba(16,20,40,.13),0 8px 24px rgba(16,20,40,.08);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{font-family:var(--font);background:var(--surface);color:var(--text);
+  font-size:15px;line-height:1.5;letter-spacing:-.01em;overflow:hidden}
+::selection{background:rgba(90,91,240,.18)}
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+input,select{font-family:inherit;font-size:inherit;color:inherit}
+.mono{font-family:var(--mono);font-feature-settings:"tnum" 1;letter-spacing:-.02em}
+
+/* ---------- shell ---------- */
+.app{display:grid;grid-template-columns:248px 1fr;height:100vh;width:100vw}
+.nav{background:var(--ink);color:var(--inv);display:flex;flex-direction:column;
+  padding:22px 16px;gap:4px;position:relative;overflow:hidden}
+.nav::before{content:"";position:absolute;top:-120px;left:-60px;width:300px;height:300px;
+  background:radial-gradient(circle,rgba(139,92,246,.22),transparent 65%);pointer-events:none}
+.brand{display:flex;align-items:center;gap:11px;padding:6px 10px 22px;position:relative}
+.brand .mark{width:34px;height:34px;border-radius:10px;background:var(--grad);
+  display:grid;place-items:center;box-shadow:0 6px 18px rgba(90,91,240,.45);flex:none}
+.brand .mark svg{width:19px;height:19px}
+.brand .wm{font-size:17px;font-weight:650;letter-spacing:-.02em;color:#fff}
+.brand .wm span{display:block;font-size:10.5px;font-weight:500;color:var(--inv-3);letter-spacing:.02em;margin-top:1px}
+.nav-label{font-size:10.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;
+  color:var(--inv-3);padding:16px 12px 6px}
+.nav-item{display:flex;align-items:center;gap:11px;padding:9px 12px;border-radius:11px;
+  color:var(--inv-2);font-size:14px;font-weight:500;width:100%;text-align:left;
+  transition:background .18s,color .18s;position:relative}
+.nav-item svg{width:18px;height:18px;flex:none;opacity:.85}
+.nav-item:hover{background:rgba(255,255,255,.05);color:var(--inv)}
+.nav-item.on{background:rgba(255,255,255,.09);color:#fff}
+.nav-item.on::before{content:"";position:absolute;left:-16px;top:50%;transform:translateY(-50%);
+  width:3px;height:18px;border-radius:0 3px 3px 0;background:var(--grad)}
+.nav-spacer{flex:1}
+.nav-foot{border-top:1px solid var(--inv-line);padding-top:14px;margin-top:8px}
+.nav-foot .st{display:flex;align-items:center;gap:8px;padding:4px 12px;font-size:12px;color:var(--inv-3)}
+.nav-foot .dot{width:7px;height:7px;border-radius:50%;background:var(--mint);
+  box-shadow:0 0 0 3px rgba(21,198,160,.18);animation:pulse 2.6s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+.main{overflow-y:auto;overflow-x:hidden;position:relative;height:100vh}
+.topbar{position:sticky;top:0;z-index:30;height:60px;display:flex;align-items:center;
+  justify-content:space-between;padding:0 32px;background:rgba(251,251,253,.78);
+  backdrop-filter:saturate(180%) blur(18px);border-bottom:1px solid var(--line)}
+.topbar h1{font-size:18px;font-weight:650;letter-spacing:-.02em}
+.topbar .sub{font-size:12.5px;color:var(--text-3);font-weight:450;margin-left:10px}
+.tb-right{display:flex;align-items:center;gap:14px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:550;
+  padding:5px 11px;border-radius:20px;background:var(--accent-soft);color:var(--accent)}
+.view{padding:26px 32px 60px;max-width:1180px;animation:rise .5s cubic-bezier(.2,.7,.2,1)}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.hidden{display:none!important}
+
+/* ---------- console ---------- */
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px}
+.metric{background:var(--card);border:1px solid var(--line);border-radius:var(--r);
+  padding:16px 18px;box-shadow:var(--sh-sm)}
+.metric .k{font-size:11.5px;font-weight:600;color:var(--text-3);letter-spacing:.02em;
+  text-transform:uppercase;display:flex;align-items:center;gap:6px}
+.metric .v{font-size:27px;font-weight:680;letter-spacing:-.03em;margin-top:7px}
+.metric .d{font-size:12px;color:var(--text-2);margin-top:2px}
+.metric .v small{font-size:15px;font-weight:600;color:var(--text-3)}
+
+.console-grid{display:grid;grid-template-columns:392px 1fr;gap:18px;align-items:start}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);
+  box-shadow:var(--sh);overflow:hidden}
+.panel-h{padding:18px 20px 14px;border-bottom:1px solid var(--line-2)}
+.panel-h .t{font-size:15px;font-weight:650}
+.panel-h .s{font-size:12.5px;color:var(--text-2);margin-top:2px}
+.form{padding:16px 20px 20px;display:flex;flex-direction:column;gap:15px}
+.field label{display:block;font-size:11.5px;font-weight:600;color:var(--text-2);
+  letter-spacing:.01em;margin-bottom:6px;text-transform:uppercase}
+.amt-row{display:grid;grid-template-columns:1fr 92px;gap:9px}
+.inp{width:100%;height:42px;padding:0 13px;border:1px solid var(--line);border-radius:11px;
+  background:#fff;font-size:15px;font-weight:550;transition:border .15s,box-shadow .15s;outline:none}
+.inp:focus{border-color:var(--accent);box-shadow:0 0 0 3.5px rgba(90,91,240,.13)}
+select.inp{cursor:pointer;-webkit-appearance:none;appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' stroke='%23646B7A' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 13px center;padding-right:34px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.seg{display:flex;background:#F1F2F6;border-radius:11px;padding:3px;gap:2px}
+.seg button{flex:1;height:34px;border-radius:8px;font-size:12.5px;font-weight:600;
+  color:var(--text-2);transition:.15s}
+.seg button.on{background:#fff;color:var(--text);box-shadow:var(--sh-sm)}
+.chk{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);
+  border-radius:11px;cursor:pointer;transition:.15s}
+.chk:hover{border-color:#D5D8E0}
+.chk.on{border-color:var(--accent);background:var(--accent-soft)}
+.chk .box{width:18px;height:18px;border-radius:6px;border:1.8px solid #C3C8D4;flex:none;
+  display:grid;place-items:center;transition:.15s}
+.chk.on .box{background:var(--accent);border-color:var(--accent)}
+.chk .box svg{width:11px;height:11px;opacity:0;transition:.15s}
+.chk.on .box svg{opacity:1}
+.chk .tx{font-size:13px;font-weight:550}
+.chk .tx small{display:block;color:var(--text-3);font-size:11.5px;font-weight:450}
+.cta{height:46px;border-radius:13px;background:var(--ink);color:#fff;font-size:14.5px;
+  font-weight:600;display:flex;align-items:center;justify-content:center;gap:9px;
+  transition:.18s;box-shadow:0 6px 18px rgba(11,14,26,.22)}
+.cta:hover{transform:translateY(-1px);box-shadow:0 10px 26px rgba(11,14,26,.3)}
+.cta:active{transform:translateY(0)}
+.presets{padding:0 20px 18px}
+.presets .pl{font-size:11px;font-weight:600;color:var(--text-3);text-transform:uppercase;
+  letter-spacing:.04em;margin-bottom:8px}
+.preset-chips{display:flex;flex-wrap:wrap;gap:7px}
+.pchip{font-size:11.5px;font-weight:550;padding:6px 11px;border-radius:18px;
+  border:1px solid var(--line);color:var(--text-2);background:#fff;transition:.15s}
+.pchip:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+
+/* ---------- stage (dark) ---------- */
+.stage{background:var(--ink);border-radius:var(--r-lg);min-height:560px;position:relative;
+  overflow:hidden;box-shadow:var(--sh-lg);display:flex;flex-direction:column}
+.stage::before{content:"";position:absolute;inset:0;
+  background:radial-gradient(800px 320px at 78% -8%,rgba(139,92,246,.18),transparent 60%),
+  radial-gradient(620px 300px at 8% 108%,rgba(55,197,240,.1),transparent 60%);pointer-events:none}
+.stage-h{padding:18px 22px 0;position:relative;z-index:2;display:flex;justify-content:space-between;align-items:flex-start}
+.stage-h .t{color:#fff;font-size:15px;font-weight:650}
+.stage-h .s{color:var(--inv-3);font-size:12.5px;margin-top:2px}
+.stage-h .q{font-size:11px;font-weight:600;color:var(--inv-2);padding:5px 10px;
+  border:1px solid var(--inv-line);border-radius:18px;background:rgba(255,255,255,.04)}
+.stage-body{flex:1;display:flex;flex-direction:column;justify-content:center;
+  padding:14px 22px 22px;position:relative;z-index:2}
+.empty{text-align:center;color:var(--inv-3);padding:60px 20px}
+.empty .ico{width:64px;height:64px;border-radius:18px;margin:0 auto 18px;
+  background:rgba(255,255,255,.04);border:1px solid var(--inv-line);display:grid;place-items:center}
+.empty .ico svg{width:30px;height:30px;opacity:.5}
+.empty h3{color:var(--inv);font-size:16px;font-weight:600;margin-bottom:6px}
+.empty p{font-size:13px;max-width:300px;margin:0 auto;line-height:1.55}
+
+/* pipeline */
+.pipe{display:flex;align-items:center;gap:0;margin-bottom:18px}
+.pstep{flex:1;text-align:center;position:relative}
+.pstep .pn{width:30px;height:30px;border-radius:50%;margin:0 auto 7px;display:grid;place-items:center;
+  background:rgba(255,255,255,.06);border:1px solid var(--inv-line);color:var(--inv-3);
+  font-size:12px;font-weight:650;transition:.4s}
+.pstep .pt{font-size:11px;font-weight:600;color:var(--inv-3);transition:.4s}
+.pstep.act .pn{background:var(--grad);border-color:transparent;color:#fff;
+  box-shadow:0 0 0 5px rgba(90,91,240,.18)}
+.pstep.act .pt{color:#fff}
+.pstep.done .pn{background:rgba(21,198,160,.16);border-color:rgba(21,198,160,.4);color:var(--mint)}
+.pstep.done .pt{color:var(--inv-2)}
+.pline{height:1.5px;flex:none;width:26px;background:var(--inv-line);transition:.4s}
+.pline.done{background:rgba(21,198,160,.45)}
+
+.railwrap{display:flex;flex-direction:column;gap:7px;max-height:280px;overflow-y:auto;padding-right:4px}
+.railwrap::-webkit-scrollbar{width:6px}
+.railwrap::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:3px}
+.rrow{display:flex;align-items:center;gap:11px;padding:9px 13px;border-radius:12px;
+  background:rgba(255,255,255,.04);border:1px solid var(--inv-line);transition:.45s;position:relative}
+.rrow .fdot{width:9px;height:9px;border-radius:50%;flex:none}
+.rrow .rname{font-size:13px;font-weight:600;color:var(--inv);flex:none;width:148px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rrow .rfam{font-size:10.5px;color:var(--inv-3);font-weight:500}
+.rrow .bartrk{flex:1;height:6px;border-radius:4px;background:rgba(255,255,255,.07);overflow:hidden}
+.rrow .bar{height:100%;width:0;border-radius:4px;background:var(--grad);transition:width .7s cubic-bezier(.2,.7,.2,1)}
+.rrow .sval{font-size:12px;font-weight:650;color:var(--inv-2);width:34px;text-align:right}
+.rrow.out{opacity:.32;filter:grayscale(.6)}
+.rrow.out .rname{text-decoration:line-through;color:var(--inv-3)}
+.rrow.out .bartrk{visibility:hidden}
+.rrow.out .reason{visibility:visible;font-size:10.5px;color:var(--red);font-weight:550;
+  position:absolute;right:13px;white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis}
+.rrow.win{background:linear-gradient(90deg,rgba(90,91,240,.2),rgba(139,92,246,.1));
+  border-color:rgba(139,92,246,.5);box-shadow:0 0 0 1px rgba(139,92,246,.3),0 8px 26px rgba(90,91,240,.2)}
+.rrow.win .bar{background:linear-gradient(90deg,#15C6A0,#37C5F0)}
+.rrow .crown{position:absolute;right:13px;font-size:10px;font-weight:700;color:#fff;
+  background:var(--grad);padding:2px 8px;border-radius:10px;letter-spacing:.03em}
+
+/* result card */
+.result{background:rgba(255,255,255,.04);border:1px solid var(--inv-line);border-radius:16px;
+  padding:18px;margin-top:4px;animation:rise .5s}
+.res-top{display:flex;align-items:center;gap:13px;margin-bottom:16px}
+.res-top .ricon{width:46px;height:46px;border-radius:13px;flex:none;display:grid;place-items:center;
+  font-weight:700;color:#fff;font-size:13px}
+.res-top .rn{font-size:18px;font-weight:680;color:#fff;letter-spacing:-.02em}
+.res-top .rnsub{font-size:12px;color:var(--inv-3);margin-top:1px}
+.res-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+.rcell{background:rgba(255,255,255,.03);border:1px solid var(--inv-line);border-radius:11px;padding:11px 13px}
+.rcell .rl{font-size:10px;font-weight:600;color:var(--inv-3);text-transform:uppercase;letter-spacing:.04em}
+.rcell .rv{font-size:15px;font-weight:680;color:#fff;margin-top:4px;letter-spacing:-.02em}
+.rcell .rv.mint{color:var(--mint)} .rcell .rv.amber{color:var(--amber)} .rcell .rv.cyan{color:var(--cyan)}
+.res-sec{margin-top:4px}
+.res-sec .rsl{font-size:11px;font-weight:600;color:var(--inv-2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:9px}
+.benefits{display:flex;flex-direction:column;gap:7px}
+.ben{display:flex;gap:9px;align-items:flex-start;font-size:13px;color:var(--inv-2);line-height:1.45}
+.ben svg{width:15px;height:15px;flex:none;margin-top:2px;color:var(--mint)}
+.ben b{color:var(--inv);font-weight:600}
+.alts{display:flex;flex-direction:column;gap:6px;margin-top:14px}
+.alt{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--inv-2);
+  padding:7px 11px;border-radius:9px;background:rgba(255,255,255,.025)}
+.alt .ai{width:7px;height:7px;border-radius:50%;flex:none}
+.alt .an{font-weight:600;color:var(--inv);width:150px}
+.alt .aw{flex:1;color:var(--inv-3);font-size:11.5px}
+.alt .as{font-family:var(--mono);font-weight:650;color:var(--inv-2)}
+.toggle-x{margin-top:14px;font-size:12px;font-weight:600;color:var(--inv-2);
+  display:flex;align-items:center;gap:6px;padding:8px 0}
+.toggle-x:hover{color:#fff}
+.gatelist{margin-top:8px;display:none;flex-direction:column;gap:5px}
+.gatelist.show{display:flex}
+.gl{font-size:11.5px;color:var(--inv-3);display:flex;gap:8px;padding:5px 11px;
+  background:rgba(240,89,107,.06);border-radius:8px;border:1px solid rgba(240,89,107,.12)}
+.gl b{color:var(--inv-2);font-weight:600;flex:none}
+
+/* ---------- generic section blocks ---------- */
+.sec-head{margin:6px 0 18px}
+.sec-head h2{font-size:21px;font-weight:680;letter-spacing:-.025em}
+.sec-head p{font-size:13.5px;color:var(--text-2);margin-top:5px;max-width:660px;line-height:1.55}
+
+/* rails table */
+.filters{display:flex;gap:9px;margin-bottom:16px;flex-wrap:wrap;align-items:center}
+.search{position:relative;flex:1;max-width:300px}
+.search input{width:100%;height:38px;padding:0 13px 0 36px;border:1px solid var(--line);
+  border-radius:11px;background:#fff;font-size:13.5px;outline:none}
+.search input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(90,91,240,.1)}
+.search svg{position:absolute;left:12px;top:11px;width:15px;height:15px;color:var(--text-3)}
+.fchip{font-size:12px;font-weight:550;padding:7px 13px;border-radius:20px;border:1px solid var(--line);
+  color:var(--text-2);background:#fff;transition:.15s}
+.fchip:hover{border-color:#D0D4DC} .fchip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tablecard{background:var(--card);border:1px solid var(--line);border-radius:var(--r);
+  box-shadow:var(--sh-sm);overflow:hidden}
+table{width:100%;border-collapse:collapse}
+thead th{font-size:10.5px;font-weight:650;color:var(--text-3);text-transform:uppercase;
+  letter-spacing:.05em;text-align:left;padding:13px 16px;border-bottom:1px solid var(--line);background:#FCFCFE}
+tbody td{font-size:13px;padding:13px 16px;border-bottom:1px solid var(--line-2);vertical-align:middle}
+tbody tr{transition:background .12s;cursor:pointer}
+tbody tr:hover{background:#FAFAFE}
+tbody tr:last-child td{border-bottom:none}
+.fam-tag{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:600;
+  padding:3px 9px;border-radius:14px}
+.fam-tag .d{width:7px;height:7px;border-radius:50%}
+.rname-c{font-weight:620;color:var(--text)}
+.rnet{font-size:11.5px;color:var(--text-3);margin-top:1px}
+.tg{font-size:11px;font-weight:600;padding:2px 8px;border-radius:7px;background:#F0F1F5;color:var(--text-2)}
+.tg.on{background:rgba(21,198,160,.13);color:#0E9D7E}
+.tg.off{background:#F0F1F5;color:var(--text-3)}
+
+/* detail drawer */
+.drawer-bg{position:fixed;inset:0;background:rgba(11,14,26,.4);backdrop-filter:blur(3px);
+  z-index:90;opacity:0;pointer-events:none;transition:.25s}
+.drawer-bg.show{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;height:100vh;width:480px;background:#fff;z-index:100;
+  box-shadow:-20px 0 60px rgba(16,20,40,.18);transform:translateX(100%);
+  transition:transform .32s cubic-bezier(.3,.8,.3,1);overflow-y:auto}
+.drawer.show{transform:none}
+.dr-h{padding:24px 26px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;z-index:2}
+.dr-close{position:absolute;top:22px;right:22px;width:32px;height:32px;border-radius:9px;
+  background:#F1F2F6;display:grid;place-items:center;transition:.15s}
+.dr-close:hover{background:#E6E8EE}
+.dr-body{padding:22px 26px 50px}
+.dr-attr{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin:18px 0}
+.dr-attr .a{background:#FAFAFC;border:1px solid var(--line-2);border-radius:11px;padding:11px 13px}
+.dr-attr .al{font-size:10.5px;font-weight:600;color:var(--text-3);text-transform:uppercase;letter-spacing:.03em}
+.dr-attr .av{font-size:13.5px;font-weight:600;margin-top:3px}
+.dr-sec h4{font-size:12px;font-weight:650;text-transform:uppercase;letter-spacing:.04em;
+  color:var(--text-2);margin:20px 0 9px}
+.dr-sec p{font-size:13.5px;color:var(--text);line-height:1.6}
+.dr-ben{display:flex;gap:9px;font-size:13px;color:var(--text-2);margin-bottom:7px;line-height:1.5}
+.dr-ben svg{width:15px;height:15px;color:var(--mint);flex:none;margin-top:2px}
+
+/* engine view */
+.layer-stack{display:flex;flex-direction:column;gap:11px;margin-bottom:30px}
+.layer{display:flex;align-items:center;gap:18px;background:var(--card);border:1px solid var(--line);
+  border-radius:var(--r);padding:18px 22px;box-shadow:var(--sh-sm);position:relative;overflow:hidden}
+.layer::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--grad)}
+.layer .ln{width:38px;height:38px;border-radius:11px;background:var(--accent-soft);color:var(--accent);
+  display:grid;place-items:center;font-weight:700;font-size:15px;flex:none}
+.layer .lt{font-size:15px;font-weight:650} .layer .ld{font-size:13px;color:var(--text-2);margin-top:3px;max-width:760px;line-height:1.5}
+.flow{display:flex;align-items:stretch;gap:0;margin-bottom:14px;overflow-x:auto;padding-bottom:6px}
+.fstep{flex:1;min-width:150px;background:var(--card);border:1px solid var(--line);border-radius:14px;
+  padding:15px 16px;box-shadow:var(--sh-sm);position:relative}
+.fstep .fi{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;margin-bottom:9px;color:#fff}
+.fstep .ft{font-size:13.5px;font-weight:650} .fstep .fd{font-size:11.5px;color:var(--text-2);margin-top:3px;line-height:1.45}
+.farrow{flex:none;width:22px;display:grid;place-items:center;color:var(--text-3)}
+
+/* revenue */
+.rev-grid{display:grid;grid-template-columns:1.3fr 1fr;gap:18px;margin-bottom:22px}
+.bars{display:flex;flex-direction:column;gap:13px;margin-top:6px}
+.brow .bl{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:5px}
+.brow .bl .bn{font-weight:600} .brow .bl .bv{font-family:var(--mono);font-weight:650}
+.brow .btrk{height:9px;border-radius:5px;background:#F0F1F5;overflow:hidden}
+.brow .bbar{height:100%;border-radius:5px;transition:width .6s cubic-bezier(.2,.7,.2,1)}
+.buckets{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.bucket{border:1px solid var(--line);border-radius:13px;padding:15px;background:var(--card)}
+.bucket .bt{font-size:13.5px;font-weight:650} .bucket .bd{font-size:12px;color:var(--text-2);margin-top:4px;line-height:1.45}
+.mono-note{font-size:12px;color:var(--text-3);font-style:italic;margin-top:14px}
+
+@media (max-width:1080px){.console-grid{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr)}.rev-grid{grid-template-columns:1fr}}
+/* ---------- mobile ---------- */
+.mobilenav{display:none}
+@media (max-width:860px){
+  body{font-size:14.5px}
+  .app{grid-template-columns:1fr}
+  .nav{display:none}
+  .main{height:100vh;height:100dvh;padding-bottom:76px}
+  .topbar{padding:0 16px;height:54px}
+  .topbar h1{font-size:16px}
+  .topbar .sub{display:none}
+  .view{padding:16px 14px 110px}
+  .metrics{gap:10px;margin-bottom:16px}
+  .metric{padding:13px 14px}.metric .v{font-size:21px}
+  .console-grid{gap:14px}
+  .panel-h{padding:15px 16px 12px}
+  .form{padding:14px 16px 16px;gap:13px}
+  .inp{height:46px;font-size:16px} /* 16px stops iOS zoom */
+  .seg button{height:38px}
+  .cta{height:50px}
+  .presets{padding:0 16px 16px}
+  .stage{min-height:auto}
+  .stage-h{padding:15px 16px 0}
+  .stage-body{padding:12px 12px 16px}
+  .pipe{margin-bottom:14px}
+  .pstep .pn{width:26px;height:26px;font-size:11px}
+  .pstep .pt{font-size:10px}
+  .pline{width:12px}
+  .rrow{padding:8px 10px;gap:8px}
+  .rrow .rname{width:108px;font-size:12px}
+  .rrow .rfam{display:none}
+  .rrow .reason{max-width:120px;font-size:9.5px}
+  .railwrap{max-height:240px}
+  .res-grid{grid-template-columns:repeat(2,1fr)}
+  .res-top .rn{font-size:16px}
+  .sec-head h2{font-size:18px}
+  .filters{gap:7px}
+  .search{max-width:none;flex-basis:100%}
+  .tablecard{overflow-x:auto}
+  table{min-width:760px}
+  .flow{gap:0}
+  .fstep{min-width:140px}
+  .layer{padding:14px 15px;gap:13px}
+  .layer .ld{font-size:12.5px}
+  .drawer{width:100vw}
+  .buckets{grid-template-columns:1fr}
+  .mobilenav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:60;
+    background:rgba(251,251,253,.85);backdrop-filter:saturate(180%) blur(20px);
+    border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom));
+    justify-content:space-around}
+  .mtab{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 14px;
+    border-radius:12px;color:var(--text-3);font-size:10.5px;font-weight:600;transition:.15s}
+  .mtab svg{width:21px;height:21px}
+  .mtab.on{color:var(--accent)}
+}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- NAV -->
+  <aside class="nav">
+    <div class="brand">
+      <div class="mark"><svg viewBox="0 0 24 24" fill="none"><path d="M4 16c4-9 12-9 16 0M7 12c2.5-5 7.5-5 10 0" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></div>
+      <div class="wm">Conduit<span>Orchestration Engine</span></div>
+    </div>
+    <button class="nav-item on" data-view="console">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M3 12h4l3 8 4-16 3 8h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Console</button>
+    <button class="nav-item" data-view="rails">
+      <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="3" rx="1.5" stroke="currentColor" stroke-width="1.7"/><rect x="3" y="10.5" width="18" height="3" rx="1.5" stroke="currentColor" stroke-width="1.7"/><rect x="3" y="16" width="18" height="3" rx="1.5" stroke="currentColor" stroke-width="1.7"/></svg>Rail Registry</button>
+    <button class="nav-item" data-view="engine">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="1.7"/></svg>Engine</button>
+    <button class="nav-item" data-view="revenue">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Revenue</button>
+    <div class="nav-spacer"></div>
+    <div class="nav-foot">
+      <div class="st"><span class="dot"></span>Engine live · <span id="navRailCount">0</span> rails configured</div>
+      <div class="st" style="color:var(--inv-3);font-size:11px">Deterministic core · ISO 20022 native</div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <div class="topbar">
+      <div style="display:flex;align-items:baseline"><h1 id="vTitle">Routing Console</h1><span class="sub" id="vSub">Submit a payment intent — the engine selects the optimal rail</span></div>
+      <div class="tb-right"><span class="pill"><span style="width:6px;height:6px;border-radius:50%;background:var(--accent)"></span>Enterprise</span></div>
+    </div>
+
+    <!-- CONSOLE VIEW -->
+    <section class="view" id="view-console">
+      <div class="metrics" id="metrics"></div>
+      <div class="console-grid">
+        <!-- intake -->
+        <div class="panel">
+          <div class="panel-h"><div class="t">New payment</div><div class="s">Describe the payment intent. The engine handles the rest.</div></div>
+          <div class="form">
+            <div class="field"><label>Amount</label>
+              <div class="amt-row">
+                <input class="inp mono" id="f-amount" value="250,000" inputmode="decimal">
+                <select class="inp" id="f-srcccy"></select>
+              </div>
+            </div>
+            <div class="two">
+              <div class="field"><label>From</label><select class="inp" id="f-src"></select></div>
+              <div class="field"><label>To</label><select class="inp" id="f-dst"></select></div>
+            </div>
+            <div class="two">
+              <div class="field"><label>Pay-out currency</label><select class="inp" id="f-dstccy"></select></div>
+              <div class="field"><label>Payment class</label><select class="inp" id="f-class"></select></div>
+            </div>
+            <div class="field"><label>Urgency / SLA</label>
+              <div class="seg" id="f-urg">
+                <button data-v="instant" class="on">Instant</button><button data-v="same-day">Same-day</button>
+                <button data-v="next-day">Next-day</button><button data-v="scheduled">Scheduled</button>
+              </div>
+            </div>
+            <div class="field"><label>Beneficiary endpoint</label>
+              <div class="seg" id="f-endp">
+                <button data-v="bank" class="on">Bank a/c</button><button data-v="card">Card</button>
+                <button data-v="alias">Alias / wallet</button><button data-v="onchain">On-chain</button>
+              </div>
+            </div>
+            <div class="two">
+              <div class="chk on" id="f-final"><span class="box"><svg viewBox="0 0 12 12" fill="none"><path d="M2 6.5l2.5 2.5L10 3" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="tx">Final funds<small>Irrevocable</small></span></div>
+              <div class="chk" id="f-intra"><span class="box"><svg viewBox="0 0 12 12" fill="none"><path d="M2 6.5l2.5 2.5L10 3" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="tx">On-us<small>Same bank/group</small></span></div>
+            </div>
+            <div class="field"><label>Compliance posture</label><select class="inp" id="f-comp">
+              <option value="standard">Standard screening</option>
+              <option value="enhanced">Enhanced (documentary)</option>
+              <option value="restricted">Restricted corridor</option>
+            </select></div>
+            <button class="cta" id="routeBtn">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Route payment</button>
+          </div>
+          <div class="presets">
+            <div class="pl">Try a permutation</div>
+            <div class="preset-chips" id="presetChips"></div>
+          </div>
+        </div>
+        <!-- stage -->
+        <div class="stage">
+          <div class="stage-h">
+            <div><div class="t">Decision engine</div><div class="s" id="stageSub">Awaiting a payment intent</div></div>
+            <div class="q" id="stageQuad" style="display:none"></div>
+          </div>
+          <div class="stage-body" id="stageBody">
+            <div class="empty">
+              <div class="ico"><svg viewBox="0 0 24 24" fill="none"><path d="M3 12h4l3 8 4-16 3 8h4" stroke="var(--inv-2)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+              <h3>Ready to route</h3>
+              <p>Enter a payment on the left or pick a permutation. The engine gates infeasible rails, scores the survivors by your payment-class policy, and selects the optimal route — with benefits and revenue.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RAILS VIEW -->
+    <section class="view hidden" id="view-rails">
+      <div class="sec-head"><h2>Rail registry &amp; capability catalogue</h2><p>The engine's configuration data — every rail with the attributes that drive gating and scoring. This is data, not code: limits, cut-offs and fees are meant to be re-validated against scheme rulebooks and your bank's tariff.</p></div>
+      <div class="filters">
+        <div class="search"><svg viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/><path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><input id="railSearch" placeholder="Search rails, networks, currencies…"></div>
+        <div id="famFilters" style="display:flex;gap:7px;flex-wrap:wrap"></div>
+      </div>
+      <div class="tablecard"><table>
+        <thead><tr><th>Rail</th><th>Family</th><th>Geo</th><th>Currency</th><th>Speed / finality</th><th>Per-item limit</th><th>RfP</th><th>CoP</th></tr></thead>
+        <tbody id="railRows"></tbody>
+      </table></div>
+    </section>
+
+    <!-- ENGINE VIEW -->
+    <section class="view hidden" id="view-engine">
+      <div class="sec-head"><h2>How the engine is layered</h2><p>A deterministic control plane in five layers, with a six-step flow for every payment. Hard rules gate infeasible rails; weighted scoring ranks the survivors; the route is explainable end-to-end and stored for audit.</p></div>
+      <div class="flow" id="flowSteps"></div>
+      <div style="height:18px"></div>
+      <div class="layer-stack" id="layerStack"></div>
+    </section>
+
+    <!-- REVENUE VIEW -->
+    <section class="view hidden" id="view-revenue">
+      <div class="sec-head"><h2>Revenue &amp; monetization</h2><p>The engine monetizes the decision, not just the message. Session revenue accrues from every routed payment across FX margin, routing fees and card-rebate share — and tracks the client savings versus a default wire.</p></div>
+      <div class="rev-grid">
+        <div class="panel" style="border-radius:var(--r)">
+          <div class="panel-h"><div class="t">Session revenue by line</div><div class="s">Accrued from payments routed in this session</div></div>
+          <div style="padding:18px 20px 22px"><div class="bars" id="revBars"></div><div class="mono-note">Illustrative monetization designs, not market quotes. FX and card lines typically dominate at scale.</div></div>
+        </div>
+        <div class="panel" style="border-radius:var(--r)">
+          <div class="panel-h"><div class="t">Commercial buckets</div><div class="s">How value is packaged</div></div>
+          <div style="padding:18px 20px 22px"><div class="buckets" id="revBuckets"></div></div>
+        </div>
+      </div>
+      <div class="tablecard"><table>
+        <thead><tr><th>Rail family</th><th>Monetization model</th><th>Best business cases</th></tr></thead>
+        <tbody id="revRows"></tbody>
+      </table></div>
+    </section>
+  </main>
+</div>
+
+<!-- drawer -->
+<div class="drawer-bg" id="drawerBg"></div>
+<div class="drawer" id="drawer"><div id="drawerContent"></div></div>
+
+<!-- mobile tab bar -->
+<nav class="mobilenav" aria-label="Primary">
+  <button class="mtab on" data-view="console"><svg viewBox="0 0 24 24" fill="none"><path d="M3 12h4l3 8 4-16 3 8h4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>Console</button>
+  <button class="mtab" data-view="rails"><svg viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="3" rx="1.5" stroke="currentColor" stroke-width="1.8"/><rect x="3" y="10.5" width="18" height="3" rx="1.5" stroke="currentColor" stroke-width="1.8"/><rect x="3" y="16" width="18" height="3" rx="1.5" stroke="currentColor" stroke-width="1.8"/></svg>Rails</button>
+  <button class="mtab" data-view="engine"><svg viewBox="0 0 24 24" fill="none"><path d="M12 2v4M12 18v4M2 12h4M18 12h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="1.8"/></svg>Engine</button>
+  <button class="mtab" data-view="revenue"><svg viewBox="0 0 24 24" fill="none"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Revenue</button>
+</nav>
+
+<script>
+/* CONDUIT — Payment Orchestration Engine. Deterministic gate->score->select->fallback. */
+const FAM={internal:{name:"In-house bank",c:"#7A8699"},batch:{name:"Batch A2A",c:"#3B82F6"},instant:{name:"Instant A2A",c:"#15C6A0"},wire:{name:"RTGS / wire",c:"#F5A623"},chips:{name:"HV USD clearing",c:"#E8890C"},xborder:{name:"Cross-border wire",c:"#8B5CF6"},xlocal:{name:"X-border local + FX",c:"#A78BFA"},card:{name:"Card",c:"#FF5E8A"},tokenized:{name:"Tokenized deposits",c:"#37C5F0"},stablecoin:{name:"Stablecoin",c:"#22C9D6"},checks:{name:"Checks / paper",c:"#A0A7B6"}};
+const COUNTRY={US:{n:"United States",area:"US",ccy:"USD"},CA:{n:"Canada",area:"CA",ccy:"CAD"},GB:{n:"United Kingdom",area:"UK",ccy:"GBP"},DE:{n:"Germany",area:"EU",ccy:"EUR"},FR:{n:"France",area:"EU",ccy:"EUR"},ES:{n:"Spain",area:"EU",ccy:"EUR"},IT:{n:"Italy",area:"EU",ccy:"EUR"},NL:{n:"Netherlands",area:"EU",ccy:"EUR"},IE:{n:"Ireland",area:"EU",ccy:"EUR"},BR:{n:"Brazil",area:"BR",ccy:"BRL"},IN:{n:"India",area:"IN",ccy:"INR"},MX:{n:"Mexico",area:"MX",ccy:"MXN"},AU:{n:"Australia",area:"AU",ccy:"AUD"},SG:{n:"Singapore",area:"SG",ccy:"SGD"},CN:{n:"China",area:"CN",ccy:"CNY"},AE:{n:"UAE",area:"AE",ccy:"AED"},SA:{n:"Saudi Arabia",area:"SA",ccy:"SAR"},ZA:{n:"South Africa",area:"ZA",ccy:"ZAR"},VN:{n:"Vietnam",area:"VN",ccy:"VND"}};
+const CCY=["USD","EUR","GBP","CAD","BRL","INR","MXN","CNY","AUD","SGD","AED","SAR","ZAR","VND"];
+const RATE={USD:1,EUR:1.08,GBP:1.27,CAD:.74,BRL:.20,INR:.012,MXN:.058,CNY:.14,AUD:.66,SGD:.74,AED:.27,SAR:.27,ZAR:.055,VND:.00004};
+const toUSD=(a,c)=>a*(RATE[c]||1);
+const CLASSES={"Payroll":{cost:.20,speed:.15,certain:.15,reach:.15,liq:.05,data:.05,repair:.10,resil:.15},"Supplier AP":{cost:.30,speed:.10,certain:.10,reach:.15,liq:.10,data:.05,repair:.10,resil:.10},"Treasury":{cost:.10,speed:.20,certain:.25,reach:.10,liq:.15,data:.05,repair:.05,resil:.10},"Refund":{cost:.15,speed:.25,certain:.10,reach:.20,liq:.05,data:.05,repair:.10,resil:.10},"Collection":{cost:.15,speed:.15,certain:.15,reach:.15,liq:.05,data:.15,repair:.10,resil:.10},"Intercompany":{cost:.15,speed:.15,certain:.20,reach:.05,liq:.25,data:.05,repair:.05,resil:.10},"Tax":{cost:.10,speed:.15,certain:.25,reach:.15,liq:.05,data:.05,repair:.10,resil:.15}};
+const RAILS=[
+{id:"internal",name:"Internal book transfer",fam:"internal",net:"Kinexys / Citi / HSBC ledger",scope:"GLOBAL",areas:"ANY",ccy:"MULTI",endp:["bank"],avail:"always",final:true,pull:true,limit:Infinity,speed:"Immediate on-ledger",lim:"Policy-set",rfp:false,cop:true,d:{cost:1,speed:1,certain:1,reach:.5,liq:1,data:.7,repair:1,resil:.9},fee:0,fxBps:0,client:0,intra:true,ben:["On-ledger settlement at <b>zero external cost</b>","Always-on movement inside the group","First choice before any external rail"],why:"Cheapest and fastest route when both legs sit on the same ledger or banking group."},
+{id:"ach",name:"ACH (standard)",fam:"batch",net:"FedACH / EPN",scope:"DOMESTIC",areas:["US"],ccy:"AREA",endp:["bank"],avail:"batch",final:false,pull:true,limit:Infinity,speed:"T+1 batch",lim:"No fixed cap",rfp:false,cop:false,d:{cost:1,speed:.25,certain:.6,reach:1,liq:.8,data:.6,repair:.8,resil:.9},fee:.05,fxBps:0,client:.2,ben:["Lowest cost at volume — fractions of a cent at the network","Highest domestic reach for large files","Ideal for non-urgent payroll & AP"],why:"The low-cost workhorse; $93T / 35.2bn payments in 2025. Default when T+1 is acceptable."},
+{id:"sda",name:"Same-Day ACH",fam:"batch",net:"FedACH / EPN",scope:"DOMESTIC",areas:["US"],ccy:"AREA",endp:["bank"],avail:"business",final:false,pull:true,limit:1000000,speed:"Same business day",lim:"$1m -> $10m (Sep 2027)",rfp:false,cop:false,d:{cost:.9,speed:.6,certain:.65,reach:.95,liq:.8,data:.6,repair:.8,resil:.85},fee:.15,fxBps:0,client:.6,ben:["Same-day settlement at modest surcharge","Far below wire / instant cost","Great for same-day payroll fixes < $1m"],why:"A same-day speed upgrade over standard ACH below instant caps; gated above $1m today."},
+{id:"fedwire",name:"Fedwire",fam:"wire",net:"Fedwire (ISO 20022)",scope:"DOMESTIC",areas:["US"],ccy:"AREA",endp:["bank"],avail:"business",final:true,pull:false,limit:Infinity,speed:"Real-time, irrevocable",lim:"No practical cap",rfp:false,cop:true,d:{cost:.2,speed:.85,certain:1,reach:.9,liq:.3,data:.8,repair:.9,resil:.95},fee:15,fxBps:0,client:25,ben:["Immediate <b>irrevocable finality</b> for any value","No practical per-item cap","The rail for closings, margin & treasury"],why:"Maximum certainty and same-day finality for high-value, time-critical USD. ~$4.59T/day."},
+{id:"chips",name:"CHIPS",fam:"chips",net:"CHIPS (TCH)",scope:"DOMESTIC",areas:["US"],ccy:"AREA",endp:["bank"],avail:"business",final:true,pull:false,limit:Infinity,speed:"Same-day, netted, final",lim:"High-value",rfp:false,cop:true,d:{cost:.35,speed:.7,certain:.95,reach:.7,liq:.9,data:.8,repair:.9,resil:.9},fee:12,fxBps:0,client:18,ben:["Multilateral netting — ~26:1 liquidity efficiency","Settlement finality for large USD","Best for interbank & international USD legs"],why:"Liquidity-optimised high-value USD clearing; >$2T daily. Relevant for bank/treasury flows."},
+{id:"rtp",name:"RTP",fam:"instant",net:"RTP (The Clearing House)",scope:"DOMESTIC",areas:["US"],ccy:"AREA",endp:["bank","alias"],avail:"always",final:true,pull:false,limit:10000000,speed:"Seconds, final, 24/7",lim:"$10,000,000",rfp:true,cop:false,d:{cost:.85,speed:1,certain:.95,reach:.7,liq:.6,data:.85,repair:.85,resil:.85},fee:.5,fxBps:0,client:.3,ben:["Instant, irrevocable credit with confirmation, 24/7","~71% of US DDAs, ~$0.045 flat","Mature Request-for-Payment for collections"],why:"Time-sensitive irrevocable USD up to $10m where the payee needs funds now."},
+{id:"fednow",name:"FedNow",fam:"instant",net:"FedNow (Federal Reserve)",scope:"DOMESTIC",areas:["US"],ccy:"AREA",endp:["bank","alias"],avail:"always",final:true,pull:false,limit:10000000,speed:"Seconds, final, 24/7",lim:"$10,000,000",rfp:true,cop:false,d:{cost:.85,speed:1,certain:.95,reach:.75,liq:.6,data:.85,repair:.85,resil:.9},fee:.5,fxBps:0,client:.3,ben:["Always-on instant finality with broad reach","Reaches banks not on RTP","Central-bank operated, publicly priced"],why:"Instant USD with reach and redundancy; pairs with RTP under one US-instant abstraction."},
+{id:"lynx",name:"Lynx",fam:"wire",net:"Lynx (Payments Canada)",scope:"DOMESTIC",areas:["CA"],ccy:"AREA",endp:["bank"],avail:"business",final:true,pull:false,limit:Infinity,speed:"Real-time, irrevocable",lim:"No practical cap",rfp:false,cop:true,d:{cost:.2,speed:.85,certain:1,reach:.9,liq:.3,data:.8,repair:.9,resil:.9},fee:14,fxBps:0,client:22,ben:["Irrevocable same-day CAD finality","High-value treasury & closings","Canada's large-value system"],why:"The CAD high-value rail for irrevocable, same-day large transfers."},
+{id:"aft",name:"ACSS / AFT",fam:"batch",net:"ACSS / AFT",scope:"DOMESTIC",areas:["CA"],ccy:"AREA",endp:["bank"],avail:"batch",final:false,pull:true,limit:Infinity,speed:"Batch T+1",lim:"No fixed cap",rfp:false,cop:false,d:{cost:1,speed:.25,certain:.6,reach:1,liq:.8,data:.55,repair:.8,resil:.85},fee:.05,fxBps:0,client:.2,ben:["Lowest cost CAD batch at volume","Core for CAD payroll & pre-auth debits","Reliable, not urgent"],why:"The CAD batch workhorse — cheapest at volume for non-urgent files."},
+{id:"interac",name:"Interac e-Transfer",fam:"instant",net:"Interac",scope:"DOMESTIC",areas:["CA"],ccy:"AREA",endp:["bank","alias"],avail:"always",final:false,pull:false,limit:25000,speed:"Near-real-time, ~24/7",lim:"Institution-set",rfp:false,cop:true,d:{cost:.7,speed:.9,certain:.7,reach:.95,liq:.6,data:.5,repair:.75,resil:.8},fee:.4,fxBps:0,client:1.0,ben:["Near-instant CAD to almost any account","Great for SMB & ad-hoc claims payouts","Alias-based, ubiquitous in Canada"],why:"Near-instant CAD A2A with broad reach — better CX than batch for retail-style payouts."},
+{id:"rtr",name:"Real-Time Rail (RTR)",fam:"instant",net:"Payments Canada",scope:"DOMESTIC",areas:["CA"],ccy:"AREA",endp:["bank","alias"],avail:"always",final:true,pull:false,limit:1000000,planned:true,speed:"Instant, 24/7 (Q4 2026)",lim:"Scheme-defined",rfp:true,cop:true,d:{cost:.85,speed:1,certain:.9,reach:.5,liq:.6,data:.85,repair:.8,resil:.75},fee:.5,fxBps:0,client:.3,ben:["Instant CAD finality, 24/7 (launching Q4 2026)","ISO 20022 native with RfP & CoP","RTR-ready abstraction today"],why:"Canada's instant rail; included as a ready abstraction ahead of go-live."},
+{id:"vcard",name:"Virtual card",fam:"card",net:"Visa / Mastercard",scope:"GLOBAL",areas:"ANY",ccy:"MULTI",endp:["card"],avail:"always",final:false,pull:false,limit:Infinity,speed:"Issue instant, settle T+1-2",lim:"Per-invoice",rfp:false,cop:false,d:{cost:.6,speed:.8,certain:.7,reach:.8,liq:.9,data:.9,repair:.85,resil:.85},fee:0,fxBps:25,client:0,rebate:true,ben:["<b>1-2% rebate</b> + extended DPO float","Single-use, amount-locked — ~60% less fraud","Strongest working-capital lane in B2B AP"],why:"AP to card-accepting suppliers where rebate, float and control deliver the most value."},
+{id:"pushcard",name:"Push-to-card",fam:"card",net:"Visa Direct / Mastercard Move",scope:"GLOBAL",areas:"ANY",ccy:"MULTI",endp:["card"],avail:"always",final:false,pull:false,limit:50000,speed:"Minutes, broad reach",lim:"Network-set",rfp:false,cop:false,d:{cost:.55,speed:.9,certain:.7,reach:.95,liq:.8,data:.7,repair:.8,resil:.85},fee:1.5,fxBps:30,client:2,ben:["Near-instant payouts to a card credential","Mastercard Move: 200+ countries, 150+ ccy","Reaches payees not on A2A instant rails"],why:"Disbursements to card endpoints — gig/creator/consumer payouts with broad reach."},
+{id:"sct",name:"SEPA SCT",fam:"batch",net:"SEPA SCT",scope:"DOMESTIC",areas:["EU"],ccy:"AREA",endp:["bank"],avail:"business",final:true,pull:false,limit:Infinity,speed:"Up to 1 business day",lim:"No cap",rfp:false,cop:false,d:{cost:1,speed:.4,certain:.8,reach:1,liq:.8,data:.85,repair:.8,resil:.9},fee:.05,fxBps:0,client:.2,ben:["Cross-country euro at near-domestic cost","One EUR account, 36+ countries","Cheap, high-reach euro batch"],why:"The euro batch rail; France to Germany is near-domestic across the single area."},
+{id:"sctinst",name:"SEPA SCT Inst",fam:"instant",net:"SEPA Instant",scope:"DOMESTIC",areas:["EU"],ccy:"AREA",endp:["bank","alias"],avail:"always",final:true,pull:false,limit:Infinity,speed:"Seconds, final, 24/7",lim:"Cap removed (IPR)",rfp:true,cop:true,d:{cost:.95,speed:1,certain:.9,reach:.85,liq:.7,data:.85,repair:.85,resil:.85},fee:.1,fxBps:0,client:.2,ben:["Instant euro finality, priced at SCT (IPR)","Cap removed — large instant euro","Increasingly the euro default"],why:"Instant euro at no premium under the Instant Payments Regulation."},
+{id:"t2",name:"TARGET2 / T2",fam:"wire",net:"T2 (Eurosystem)",scope:"DOMESTIC",areas:["EU"],ccy:"AREA",endp:["bank"],avail:"business",final:true,pull:false,limit:Infinity,speed:"Real-time, irrevocable",lim:"High-value",rfp:false,cop:true,d:{cost:.2,speed:.85,certain:1,reach:.85,liq:.3,data:.85,repair:.9,resil:.95},fee:14,fxBps:0,client:22,ben:["Central-bank-money finality for large euro","Securities & CLS settlement","Use only when size/finality demands it"],why:"High-value euro RTGS; the euro clearing leg for large or urgent flows."},
+{id:"fps",name:"UK Faster Payments",fam:"instant",net:"FPS",scope:"DOMESTIC",areas:["UK"],ccy:"AREA",endp:["bank","alias"],avail:"always",final:false,pull:false,limit:1000000,speed:"Seconds, ~24/7",lim:"Scheme/bank-set",rfp:true,cop:true,d:{cost:.9,speed:1,certain:.8,reach:.95,liq:.6,data:.7,repair:.8,resil:.85},fee:.3,fxBps:0,client:.3,ben:["Near-instant GBP A2A, ~24/7","Confirmation of Payee built in","Low cost for ad-hoc & refunds"],why:"Near-instant GBP within scheme limits — the UK instant rail."},
+{id:"chaps",name:"UK CHAPS",fam:"wire",net:"CHAPS",scope:"DOMESTIC",areas:["UK"],ccy:"AREA",endp:["bank"],avail:"business",final:true,pull:false,limit:Infinity,speed:"Same-day, irrevocable",lim:"No practical cap",rfp:false,cop:true,d:{cost:.2,speed:.8,certain:1,reach:.9,liq:.3,data:.8,repair:.9,resil:.9},fee:14,fxBps:0,client:22,ben:["Irrevocable same-day GBP finality","Property completions & treasury","ISO 20022 native"],why:"High-value GBP with same-day finality (~6am-6pm business days)."},
+{id:"bacs",name:"UK Bacs",fam:"batch",net:"Bacs",scope:"DOMESTIC",areas:["UK"],ccy:"AREA",endp:["bank"],avail:"batch",final:false,pull:true,limit:Infinity,speed:"3-day cycle",lim:"Batch",rfp:false,cop:false,d:{cost:1,speed:.15,certain:.6,reach:1,liq:.8,data:.55,repair:.8,resil:.85},fee:.05,fxBps:0,client:.2,ben:["Cheapest GBP batch","Payroll & Direct Debit collections","High reach, not urgent"],why:"The GBP batch/Direct-Debit rail — cheapest for recurring volume."},
+{id:"swift",name:"SWIFT correspondent + gpi",fam:"xborder",net:"SWIFT (ISO 20022)",scope:"CROSSBORDER",areas:"ANY",ccy:"MULTI",endp:["bank"],avail:"business",final:true,pull:false,limit:Infinity,fx:true,speed:"~60% within 30 min",lim:"No practical cap",rfp:false,cop:true,d:{cost:.3,speed:.6,certain:.85,reach:1,liq:.4,data:.85,repair:.6,resil:.85},fee:8,fxBps:35,client:35,ben:["Broadest cross-border reach — any corridor","gpi tracking via UETR; pre-validation","Best for high-value & documentary payments"],why:"The universal cross-border rail; default where no local linkage exists or value/compliance is high."},
+{id:"swiftgo",name:"SWIFT Go",fam:"xborder",net:"SWIFT Go",scope:"CROSSBORDER",areas:"ANY",ccy:"MULTI",endp:["bank"],avail:"business",final:true,pull:false,limit:10000,fx:true,speed:"Fast, predictable",lim:"Low-value",rfp:false,cop:true,d:{cost:.6,speed:.7,certain:.8,reach:.95,liq:.5,data:.8,repair:.75,resil:.8},fee:3,fxBps:30,client:8,ben:["Transparent, upfront fees & timing","Optimised for small cross-border tickets","Better than a full wire for SMB invoices"],why:"Low-value cross-border with predictable speed and fully transparent pricing."},
+{id:"cips",name:"CIPS",fam:"xborder",net:"CIPS (PBoC)",scope:"CROSSBORDER",areas:"ANY",ccy:["CNY"],endp:["bank"],avail:"business",final:true,pull:false,limit:Infinity,fx:true,rmb:true,speed:"Same-day wholesale",lim:"High-value",rfp:false,cop:true,d:{cost:.4,speed:.65,certain:.9,reach:.7,liq:.5,data:.8,repair:.7,resil:.8},fee:9,fxBps:30,client:20,ben:["Authorised wholesale RMB cross-border clearing","Direct vs multi-hop correspondent chain","The route for China trade & treasury"],why:"The strategically relevant rail whenever RMB cross-border settlement is in scope."},
+{id:"local",name:"Local-rail-in-country + FX",fam:"xlocal",net:"Bank / partner network",scope:"CROSSBORDER",areas:"ANY",ccy:"MULTI",endp:["bank","alias"],avail:"always",final:true,pull:false,limit:1000000,fx:true,speed:"Domestic-rail speed abroad",lim:"Dest-rail limits",rfp:false,cop:true,d:{cost:.85,speed:.9,certain:.85,reach:.9,liq:.6,data:.75,repair:.8,resil:.8},fee:.8,fxBps:18,client:3,ben:["Cross border once for FX, then <b>local delivery</b>","Markedly cheaper than correspondent wires","Best for mass payroll & marketplace payouts"],why:"Convert centrally, deliver on the beneficiary's domestic rail — the cost/speed answer at volume."},
+{id:"pix",name:"Pix",fam:"instant",net:"Pix (BCB)",scope:"DOMESTIC",areas:["BR"],ccy:"AREA",endp:["bank","alias"],avail:"always",final:true,pull:true,limit:Infinity,speed:"Seconds, 24/7, final",lim:"Scheme-set",rfp:true,cop:true,d:{cost:1,speed:1,certain:.9,reach:.95,liq:.6,data:.8,repair:.8,resil:.85},fee:.1,fxBps:0,client:.1,ben:["Instant BRL at near-zero cost, 24/7","Alias keys & QR; RfP collections","Ubiquitous across Brazil"],why:"Brazil's instant rail — the local delivery leg for BRL payouts and collections."},
+{id:"upi",name:"UPI",fam:"instant",net:"UPI (NPCI)",scope:"DOMESTIC",areas:["IN"],ccy:"AREA",endp:["bank","alias"],avail:"always",final:true,pull:true,limit:Infinity,speed:"Seconds, 24/7, final",lim:"Scheme-set",rfp:true,cop:true,d:{cost:1,speed:1,certain:.9,reach:.95,liq:.6,data:.8,repair:.8,resil:.85},fee:.1,fxBps:0,client:.1,ben:["Instant INR at near-zero cost","VPA alias addressing; QR","India's rail for payouts & collections"],why:"India's instant rail — the local delivery leg for INR at scale."},
+{id:"spei",name:"SPEI",fam:"instant",net:"SPEI (Banxico)",scope:"DOMESTIC",areas:["MX"],ccy:"AREA",endp:["bank"],avail:"always",final:true,pull:false,limit:Infinity,speed:"Seconds, near-24/7",lim:"Scheme-set",rfp:false,cop:false,d:{cost:1,speed:.95,certain:.9,reach:.9,liq:.6,data:.7,repair:.8,resil:.85},fee:.1,fxBps:0,client:.1,ben:["Instant MXN, near-24/7","Very low cost","Mexico's interbank instant rail"],why:"Mexico's instant rail — the local delivery leg for MXN."},
+{id:"npp",name:"NPP / Osko / PayTo",fam:"instant",net:"NPP",scope:"DOMESTIC",areas:["AU"],ccy:"AREA",endp:["bank","alias"],avail:"always",final:true,pull:true,limit:Infinity,speed:"Seconds, 24/7, final",lim:"Scheme-set",rfp:true,cop:true,d:{cost:.95,speed:1,certain:.9,reach:.9,liq:.6,data:.85,repair:.8,resil:.85},fee:.1,fxBps:0,client:.1,ben:["Instant AUD, 24/7","PayTo mandates & Confirmation of Payee","Rich data, alias addressing"],why:"Australia's instant rail with PayTo/CoP — the AUD delivery leg."},
+{id:"paynow",name:"FAST / PayNow",fam:"instant",net:"FAST / PayNow",scope:"DOMESTIC",areas:["SG"],ccy:"AREA",endp:["bank","alias"],avail:"always",final:true,pull:false,limit:Infinity,speed:"Seconds, 24/7, final",lim:"Scheme-set",rfp:true,cop:true,d:{cost:.95,speed:1,certain:.9,reach:.9,liq:.6,data:.8,repair:.8,resil:.85},fee:.1,fxBps:0,client:.1,ben:["Instant SGD, 24/7","Alias addressing; linked corridors","Singapore's instant rail"],why:"Singapore's instant rail — the SGD delivery leg, with cross-border linkages."},
+{id:"tokenized",name:"Tokenized deposits",fam:"tokenized",net:"Kinexys / Citi / HSBC; TDN-RSN",scope:"GLOBAL",areas:"ANY",ccy:"MULTI",endp:["bank"],avail:"always",final:true,pull:false,limit:Infinity,fx:true,speed:"Instant, atomic, 24/7",lim:"Institutional",rfp:true,cop:true,d:{cost:.7,speed:1,certain:.95,reach:.6,liq:1,data:.9,repair:.9,resil:.85},fee:2,fxBps:8,client:5,ben:["24/7 atomic settlement in <b>regulated bank money</b>","Programmable, condition-based release","Cuts intraday-liquidity buffers"],why:"Always-on, programmable institutional settlement beyond currency cut-offs and banking hours."},
+{id:"stablecoin",name:"Stablecoin",fam:"stablecoin",net:"Regulated issuers",scope:"GLOBAL",areas:"ANY",ccy:"MULTI",endp:["bank","onchain","alias"],avail:"always",final:true,pull:false,limit:1000000,fx:true,speed:"Minutes, 24/7",lim:"Liquidity-bound",rfp:false,cop:false,d:{cost:.8,speed:.9,certain:.75,reach:.7,liq:.8,data:.6,repair:.7,resil:.7},fee:.5,fxBps:25,client:2,ben:["Near-instant settlement to thin corridors","24/7; low per-transaction cost","Useful for crypto-native counterparties"],why:"Selective use for underserved corridors and crypto-native flows — subject to jurisdiction."},
+{id:"check",name:"Check / paper",fam:"checks",net:"Bank checks",scope:"DOMESTIC",areas:["US"],ccy:"AREA",endp:["bank"],avail:"batch",final:false,pull:false,limit:Infinity,speed:"Slow, clearing days",lim:"Instrument-set",rfp:false,cop:false,d:{cost:.2,speed:.1,certain:.3,reach:.8,liq:.5,data:.3,repair:.3,resil:.5},fee:5,fxBps:0,client:6,ben:["Supported only where digital isn't possible","Flagged for migration to digital rails","High fraud profile — de-emphasised"],why:"Exception rail only; the engine down-ranks it and surfaces migration to ACH/virtual card."}
+];
+const S={count:0,amount:0,revenue:0,savings:0,fx:0,revByLine:{FX:0,Routing:0,Rebate:0},revByFam:{}};
+function areaCcy(areas){if(areas==="ANY")return null;const a=areas[0];return {US:"USD",CA:"CAD",UK:"GBP",EU:"EUR",BR:"BRL",IN:"INR",MX:"MXN",AU:"AUD",SG:"SGD",CN:"CNY"}[a]||null;}
+function quad(i){const sameCcy=i.srcCcy===i.dstCcy,sameArea=i.srcArea===i.dstArea;return{sameCcy,sameArea,label:(sameCcy?"Same ccy":"Cross-ccy")+" · "+(sameArea?"same geo":"cross-border")};}
+function gate(r,i,q){
+ if(r.id==="internal"&&!i.intra)return{ok:false,reason:"Not on-us / same group"};
+ if(q.sameArea){const okScope=r.scope==="GLOBAL"||(r.scope==="DOMESTIC"&&r.areas!=="ANY"&&r.areas.includes(i.dstArea));if(!okScope)return{ok:false,reason:"Cross-border rail; payment is domestic"};}
+ else{if(r.scope==="DOMESTIC")return{ok:false,reason:"Domestic rail; payment is cross-border"};}
+ const deliverCcy=i.dstCcy;
+ if(r.ccy==="AREA"){if(areaCcy(r.areas)!==deliverCcy)return{ok:false,reason:"Rail settles "+areaCcy(r.areas)+", not "+deliverCcy};}
+ else if(Array.isArray(r.ccy)){if(r.id==="cips"&&!(i.srcCcy==="CNY"||i.dstCcy==="CNY"))return{ok:false,reason:"CIPS handles RMB only"};if(!r.ccy.includes(deliverCcy)&&!r.fx)return{ok:false,reason:"Currency not supported"};}
+ if(!q.sameCcy&&!(r.fx||r.ccy==="MULTI"||r.fam==="card"))return{ok:false,reason:"Rail can't do the FX leg"};
+ if(!r.endp.includes(i.endp))return{ok:false,reason:"No "+i.endp+" endpoint"};
+ if(i.amountUSD>r.limit)return{ok:false,reason:"Over limit ("+fmtUSD(r.limit)+")"};
+ if(i.final&&!r.final)return{ok:false,reason:"No irrevocable finality"};
+ if(i.urg==="instant"&&r.avail!=="always")return{ok:false,reason:"Not 24/7 — can't settle instantly"};
+ if(i.urg==="same-day"&&r.avail==="batch")return{ok:false,reason:"Batch cycle misses same-day"};
+ if(i.cls==="Collection"&&!r.pull)return{ok:false,reason:"Push-only; can't pull collections"};
+ if(i.comp==="restricted"&&r.fam==="stablecoin")return{ok:false,reason:"Excluded in restricted corridor"};
+ if(i.comp==="enhanced"&&r.fam==="instant"&&!q.sameArea)return{ok:false,reason:"Documentary route required"};
+ return{ok:true};
+}
+function fitAdj(r,i){let a=0;const urgent=(i.urg==="instant"||i.urg==="same-day");const cross=(i.srcArea!==i.dstArea);
+ const mass=(i.cls==="Supplier AP"||i.cls==="Payroll"||i.cls==="Refund"||i.cls==="Collection");
+ const inst=(i.cls==="Treasury"||i.cls==="Intercompany");
+ if(!urgent&&r.fam==="batch")a+=.06; if(!urgent&&r.fam==="instant")a-=.03;
+ if(urgent&&r.fam==="instant")a+=.03;
+ if(i.amountUSD>5000000&&(r.fam==="wire"||r.fam==="chips"))a+=.12;
+ if(r.fam==="tokenized"){ if(!cross)a-=.05; else if(urgent&&inst)a+=.06; }
+ if(r.fam==="internal")a+=.05;
+ if(r.fam==="xlocal"&&cross&&mass)a+=.05;
+ return a;}
+function score(r,i){const w=CLASSES[i.cls],d=r.d;let sf=d.speed;
+ if(i.urg==="next-day")sf=.4+.3*d.speed; else if(i.urg==="scheduled")sf=.3+.2*d.speed;
+ let s=w.cost*d.cost+w.speed*sf+w.certain*d.certain+w.reach*d.reach+w.liq*d.liq+w.data*d.data+w.repair*d.repair+w.resil*d.resil;
+ s+=fitAdj(r,i); return Math.round(Math.max(0,Math.min(1,s))*1000)/10;}
+function route(i){
+ const q=quad(i);
+ const gated=RAILS.map(r=>{const g=gate(r,i,q);return{r,...g,s:g.ok?score(r,i):0};});
+ const feasible=gated.filter(x=>x.ok).sort((a,b)=>b.s-a.s);
+ const excluded=gated.filter(x=>!x.ok);
+ const win=feasible[0]||null,fallback=feasible[1]||null;
+ let rev={FX:0,Routing:0,Rebate:0,total:0},clientCost=0,savings=0;
+ if(win){const r=win.r;rev.Routing=r.fee;if(!q.sameCcy&&r.fxBps)rev.FX=i.amountUSD*r.fxBps/10000;if(r.rebate)rev.Rebate=i.amountUSD*0.015*0.20;rev.total=rev.FX+rev.Routing+rev.Rebate;
+  clientCost=r.client+(!q.sameCcy?i.amountUSD*r.fxBps/10000:0);const naive=35+(!q.sameCcy?i.amountUSD*0.005:0);savings=Math.max(0,naive-clientCost);}
+ return{q,feasible,excluded,win,fallback,rev,clientCost,savings,intent:i};
+}
+function mkIntent(o){const c=COUNTRY,src=o.src,dst=o.dst;return{amount:o.amount,srcCcy:o.srcCcy||c[src].ccy,dstCcy:o.dstCcy||c[dst].ccy,src,dst,srcArea:c[src].area,dstArea:c[dst].area,cls:o.cls,urg:o.urg,endp:o.endp,final:!!o.final,intra:!!o.intra,comp:o.comp||"standard",amountUSD:toUSD(o.amount,o.dstCcy||c[dst].ccy)};}
+/* ===================== UI ===================== */
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+function segVal(id){return $('#'+id+' button.on').dataset.v;}
+function fmt(n){return n.toLocaleString('en-US',{maximumFractionDigits:0});}
+function fmtUSD(n){if(n===Infinity)return"no cap";if(n>=1e9)return"$"+(n/1e9).toFixed(1)+"bn";if(n>=1e6)return"$"+(n/1e6).toFixed(n>=1e7?0:1)+"m";if(n>=1e3)return"$"+(n/1e3).toFixed(0)+"k";return"$"+n.toFixed(0);}
+function money(n){return "$"+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function hexF(fam){return FAM[fam].c;}
+function rgba(hex,a){const n=parseInt(hex.slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`;}
+function buildIntent(){
+ const amount=parseFloat(($('#f-amount').value||'').replace(/[, ]/g,''))||0;
+ const src=$('#f-src').value,dst=$('#f-dst').value;
+ return{amount,srcCcy:$('#f-srcccy').value,dstCcy:$('#f-dstccy').value,src,dst,srcArea:COUNTRY[src].area,dstArea:COUNTRY[dst].area,cls:$('#f-class').value,urg:segVal('f-urg'),endp:segVal('f-endp'),final:$('#f-final').classList.contains('on'),intra:$('#f-intra').classList.contains('on'),comp:$('#f-comp').value,amountUSD:toUSD(amount,$('#f-dstccy').value)};
+}
+function fillSelects(){
+ const cs=Object.keys(COUNTRY).map(k=>`<option value="${k}">${COUNTRY[k].n}</option>`).join('');
+ $('#f-src').innerHTML=cs;$('#f-dst').innerHTML=cs;
+ const ccs=CCY.map(c=>`<option value="${c}">${c}</option>`).join('');
+ $('#f-srcccy').innerHTML=ccs;$('#f-dstccy').innerHTML=ccs;
+ $('#f-class').innerHTML=Object.keys(CLASSES).map(c=>`<option>${c}</option>`).join('');
+ $('#f-src').value="US";$('#f-dst').value="US";$('#f-srcccy').value="USD";$('#f-dstccy').value="USD";$('#f-class').value="Supplier AP";
+}
+function syncCcy(w){const c=COUNTRY[$('#f-'+w).value].ccy;if(w==="src")$('#f-srcccy').value=c;if(w==="dst")$('#f-dstccy').value=c;}
+function setSeg(id,v){$$('#'+id+' button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));}
+function wireControls(){
+ $$('.seg').forEach(seg=>seg.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;seg.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');}));
+ ['f-final','f-intra'].forEach(id=>$('#'+id).addEventListener('click',()=>$('#'+id).classList.toggle('on')));
+ $('#f-src').addEventListener('change',()=>syncCcy('src'));
+ $('#f-dst').addEventListener('change',()=>syncCcy('dst'));
+ const amt=$('#f-amount');amt.addEventListener('blur',()=>{const n=parseFloat(amt.value.replace(/[, ]/g,''));if(!isNaN(n))amt.value=n.toLocaleString('en-US');});
+}
+const PRESETS=[
+ {l:"US payroll · 80k staff",s:{amount:"4,000,000",src:"US",dst:"US",ccy:"USD",cls:"Payroll",urg:"next-day",endp:"bank",final:false,intra:false,comp:"standard"}},
+ {l:"$40m M&A closing",s:{amount:"40,000,000",src:"US",dst:"US",ccy:"USD",cls:"Treasury",urg:"same-day",endp:"bank",final:true,intra:false,comp:"standard"}},
+ {l:"Instant claim payout",s:{amount:"3,200",src:"US",dst:"US",ccy:"USD",cls:"Refund",urg:"instant",endp:"bank",final:true,intra:false,comp:"standard"}},
+ {l:"€250k DE → ES supplier",s:{amount:"250,000",src:"DE",dst:"ES",ccy:"EUR",cls:"Supplier AP",urg:"same-day",endp:"bank",final:false,intra:false,comp:"standard"}},
+ {l:"US → Mexico mass payout",s:{amount:"180,000",src:"US",dst:"MX",ccy:"MXN",srcccy:"USD",cls:"Supplier AP",urg:"instant",endp:"bank",final:false,intra:false,comp:"standard"}},
+ {l:"US → Vietnam supplier",s:{amount:"95,000",src:"US",dst:"VN",ccy:"VND",srcccy:"USD",cls:"Supplier AP",urg:"next-day",endp:"bank",final:true,intra:false,comp:"enhanced"}},
+ {l:"Creator payout to card",s:{amount:"2,500",src:"US",dst:"GB",ccy:"GBP",srcccy:"USD",cls:"Refund",urg:"instant",endp:"card",final:false,intra:false,comp:"standard"}},
+ {l:"Card AP · rebate + float",s:{amount:"60,000",src:"US",dst:"US",ccy:"USD",cls:"Supplier AP",urg:"scheduled",endp:"card",final:false,intra:false,comp:"standard"}},
+ {l:"24/7 NY ↔ Singapore treasury",s:{amount:"12,000,000",src:"US",dst:"SG",ccy:"SGD",srcccy:"USD",cls:"Treasury",urg:"instant",endp:"bank",final:true,intra:false,comp:"standard"}},
+ {l:"On-us intercompany sweep",s:{amount:"8,500,000",src:"US",dst:"GB",ccy:"GBP",srcccy:"USD",cls:"Intercompany",urg:"instant",endp:"bank",final:true,intra:true,comp:"standard"}},
+ {l:"RMB China settlement",s:{amount:"5,000,000",src:"US",dst:"CN",ccy:"CNY",srcccy:"USD",cls:"Supplier AP",urg:"same-day",endp:"bank",final:true,intra:false,comp:"enhanced"}},
+ {l:"Brazil Pix collection",s:{amount:"45,000",src:"BR",dst:"BR",ccy:"BRL",cls:"Collection",urg:"instant",endp:"alias",final:false,intra:false,comp:"standard"}}
+];
+function applyPreset(p){const s=p.s;$('#f-amount').value=s.amount;$('#f-src').value=s.src;$('#f-dst').value=s.dst;$('#f-srcccy').value=s.srcccy||s.ccy;$('#f-dstccy').value=s.ccy;$('#f-class').value=s.cls;setSeg('f-urg',s.urg);setSeg('f-endp',s.endp);$('#f-final').classList.toggle('on',!!s.final);$('#f-intra').classList.toggle('on',!!s.intra);$('#f-comp').value=s.comp;doRoute();}
+function renderPresets(){$('#presetChips').innerHTML=PRESETS.map((p,i)=>`<button class="pchip" data-i="${i}">${p.l}</button>`).join('');$$('#presetChips .pchip').forEach(b=>b.addEventListener('click',()=>applyPreset(PRESETS[+b.dataset.i])));}
+function renderMetrics(){
+ const m=[{k:"Payments routed",v:fmt(S.count),d:"this session"},{k:"Value orchestrated",v:fmtUSD(S.amount),d:"USD-equivalent"},{k:"Revenue captured",v:money(S.revenue),d:"FX · routing · rebate",hl:"var(--accent)"},{k:"Saved vs default wire",v:money(S.savings),d:"client benefit",hl:"var(--mint)"}];
+ $('#metrics').innerHTML=m.map(x=>`<div class="metric"><div class="k">${x.k}</div><div class="v" ${x.hl?`style="color:${x.hl}"`:''}>${x.v}</div><div class="d">${x.d}</div></div>`).join('');
+}
+let routing=false;
+function doRoute(){
+ if(routing)return;const i=buildIntent();if(!i.amount)return;routing=true;
+ const R=route(i);const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;const body=$('#stageBody');
+ $('#stageSub').textContent=`${fmtUSD(i.amountUSD)} · ${COUNTRY[i.src].n} → ${COUNTRY[i.dst].n} · ${i.cls}`;
+ const qd=$('#stageQuad');qd.style.display='inline-block';qd.textContent=R.q.label;
+ const shown=R.feasible.slice(0,7).concat(R.excluded.slice(0,5).map(x=>({...x,out:true})));
+ body.innerHTML=`<div class="pipe" id="pipe">${["Gate","Score","Select","Execute"].map((t,k)=>`${k>0?`<div class="pline" data-l="${k}"></div>`:''}<div class="pstep" data-s="${k}"><div class="pn">${k+1}</div><div class="pt">${t}</div></div>`).join('')}</div>
+ <div class="railwrap" id="railwrap">${shown.map(x=>`<div class="rrow" data-id="${x.r.id}"><span class="fdot" style="background:${hexF(x.r.fam)}"></span><span class="rname">${x.r.name}<span class="rfam"> · ${FAM[x.r.fam].name}</span></span><span class="bartrk"><span class="bar"></span></span><span class="sval"></span>${x.out?`<span class="reason">${x.reason}</span>`:''}</div>`).join('')}</div><div id="resultMount"></div>`;
+ const steps=$$('#pipe .pstep'),lines=$$('#pipe .pline'),rows={};$$('#railwrap .rrow').forEach(el=>rows[el.dataset.id]=el);
+ const T=(fn,ms)=>reduce?fn():setTimeout(fn,ms);
+ steps[0].classList.add('act');
+ T(()=>{shown.forEach(x=>{if(x.out)rows[x.r.id].classList.add('out');});},reduce?0:260);
+ T(()=>{steps[0].classList.remove('act');steps[0].classList.add('done');lines[0].classList.add('done');steps[1].classList.add('act');
+  R.feasible.slice(0,7).forEach(x=>{const el=rows[x.r.id];if(!el)return;el.querySelector('.bar').style.width=Math.min(100,x.s)+'%';el.querySelector('.sval').textContent=x.s.toFixed(0);});},reduce?0:760);
+ T(()=>{steps[1].classList.remove('act');steps[1].classList.add('done');lines[1].classList.add('done');steps[2].classList.add('act');
+  if(R.win){const el=rows[R.win.r.id];if(el){el.classList.add('win');const sv=el.querySelector('.sval');if(sv)sv.textContent='';const rs=el.querySelector('.reason');if(rs)rs.remove();el.insertAdjacentHTML('beforeend',`<span class="crown">SELECTED</span>`);}}},reduce?0:1500);
+ T(()=>{steps[2].classList.remove('act');steps[2].classList.add('done');lines[2].classList.add('done');steps[3].classList.add('done');mountResult(R);commit(R);routing=false;},reduce?0:2050);
+}
+function mountResult(R){
+ if(!R.win){$('#resultMount').innerHTML=`<div class="result"><div style="color:var(--inv-2);font-size:14px;text-align:center;padding:18px">No feasible rail for this intent. Relax a hard constraint — endpoint, finality, urgency or corridor.</div></div>`;return;}
+ const r=R.win.r,i=R.intent,w=CLASSES[i.cls];
+ const dims={cost:"lowest cost",speed:"settlement speed",certain:"settlement certainty",reach:"reachability",liq:"liquidity efficiency",data:"data richness",repair:"low repair risk",resil:"resilience"};
+ const ranked=Object.keys(w).sort((a,b)=>(w[b]*r.d[b])-(w[a]*r.d[a])).slice(0,2).map(k=>dims[k]);
+ const fxNote=R.q.sameCcy?"":`<div class="ben"><svg viewBox="0 0 24 24" fill="none"><path d="M4 7h13M13 3l4 4-4 4M20 17H7M11 13l-4 4 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>FX before rail:</b> ${i.srcCcy}→${i.dstCcy} converted, then delivered locally (${r.fxBps} bps).</span></div>`;
+ const altHtml=R.feasible.slice(1,5).map(x=>`<div class="alt"><span class="ai" style="background:${hexF(x.r.fam)}"></span><span class="an">${x.r.name}</span><span class="aw">${FAM[x.r.fam].name}</span><span class="as">${x.s.toFixed(0)}</span></div>`).join('');
+ const exHtml=R.excluded.slice(0,8).map(x=>`<div class="gl"><b>${x.r.name}</b><span>${x.reason}</span></div>`).join('');
+ $('#resultMount').innerHTML=`<div class="result"><div class="res-top"><div class="ricon" style="background:${hexF(r.fam)}">${r.name.split(' ').map(s=>s[0]).join('').slice(0,2).toUpperCase()}</div><div><div class="rn">${r.name}</div><div class="rnsub">${r.net} · selected for ${i.cls.toLowerCase()} by ${ranked.join(" + ")}</div></div></div>
+ <div class="res-grid"><div class="rcell"><div class="rl">Settlement</div><div class="rv">${r.speed.split(',')[0].split(' · ')[0]}</div></div><div class="rcell"><div class="rl">Client cost</div><div class="rv">${money(R.clientCost)}</div></div><div class="rcell"><div class="rl">Revenue</div><div class="rv cyan">${money(R.rev.total)}</div></div><div class="rcell"><div class="rl">Saved vs wire</div><div class="rv mint">${money(R.savings)}</div></div></div>
+ <div class="res-sec"><div class="rsl">Why this rail &amp; the benefits</div><div class="benefits">${r.ben.map(b=>`<div class="ben"><svg viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${b}</span></div>`).join('')}${fxNote}${R.fallback?`<div class="ben"><svg viewBox="0 0 24 24" fill="none"><path d="M4 4v6h6M20 20v-6h-6M20 9a8 8 0 00-14-3M4 15a8 8 0 0014 3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>Auto-fallback:</b> ${R.fallback.r.name} if the primary rail rejects or degrades.</span></div>`:''}</div></div>
+ ${altHtml?`<div class="res-sec" style="margin-top:16px"><div class="rsl">Ranked alternatives</div><div class="alts">${altHtml}</div></div>`:''}
+ ${exHtml?`<button class="toggle-x" id="gateToggle">▸ ${R.excluded.length} rails gated out — show reasons</button><div class="gatelist" id="gateList">${exHtml}</div>`:''}</div>`;
+ const gt=$('#gateToggle');if(gt)gt.addEventListener('click',()=>{const gl=$('#gateList');gl.classList.toggle('show');gt.textContent=(gl.classList.contains('show')?'▾ ':'▸ ')+`${R.excluded.length} rails gated out — ${gl.classList.contains('show')?'hide':'show'} reasons`;});
+}
+function commit(R){if(!R.win)return;S.count++;S.amount+=R.intent.amountUSD;S.revenue+=R.rev.total;S.savings+=R.savings;S.fx+=R.rev.FX;S.revByLine.FX+=R.rev.FX;S.revByLine.Routing+=R.rev.Routing;S.revByLine.Rebate+=R.rev.Rebate;S.revByFam[R.win.r.fam]=(S.revByFam[R.win.r.fam]||0)+R.rev.total;renderMetrics();renderRevenue();}
+let famFilter="all";
+function railGeo(r){if(r.scope==="GLOBAL")return"Global";if(r.scope==="CROSSBORDER")return"X-border";return r.areas.join('/');}
+function railCcy(r){if(r.ccy==="MULTI")return"Multi";if(r.ccy==="AREA")return areaCcy(r.areas)||"—";return r.ccy.join(',');}
+function renderFamFilters(){
+ const fams=["all",...Object.keys(FAM)];
+ $('#famFilters').innerHTML=fams.map(f=>`<button class="fchip ${f==='all'?'on':''}" data-f="${f}">${f==='all'?'All rails':FAM[f].name}</button>`).join('');
+ $$('#famFilters .fchip').forEach(b=>b.addEventListener('click',()=>{famFilter=b.dataset.f;$$('#famFilters .fchip').forEach(x=>x.classList.toggle('on',x===b));renderRailRows();}));
+}
+function renderRailRows(){
+ const q=($('#railSearch').value||'').toLowerCase();
+ const rows=RAILS.filter(r=>(famFilter==="all"||r.fam===famFilter)&&(r.name+r.net+(Array.isArray(r.ccy)?r.ccy.join(''):r.ccy)+r.fam).toLowerCase().includes(q));
+ $('#railRows').innerHTML=rows.map(r=>`<tr data-id="${r.id}"><td><div class="rname-c">${r.name}${r.planned?' <span class="tg" style="background:rgba(245,166,35,.16);color:#B9770A">2026</span>':''}</div><div class="rnet">${r.net}</div></td><td><span class="fam-tag" style="background:${rgba(hexF(r.fam),.12)};color:${hexF(r.fam)}"><span class="d" style="background:${hexF(r.fam)}"></span>${FAM[r.fam].name}</span></td><td><span class="mono" style="font-size:12px;color:var(--text-2)">${railGeo(r)}</span></td><td><span class="mono" style="font-size:12px">${railCcy(r)}</span></td><td style="color:var(--text-2)">${r.speed}</td><td class="mono" style="font-size:12px">${r.lim}</td><td><span class="tg ${r.rfp?'on':'off'}">${r.rfp?'Yes':'—'}</span></td><td><span class="tg ${r.cop?'on':'off'}">${r.cop?'Yes':'—'}</span></td></tr>`).join('');
+ $$('#railRows tr').forEach(tr=>tr.addEventListener('click',()=>openDrawer(tr.dataset.id)));
+}
+function railMonet(r){const m={internal:"Treasury-optimisation software; high-ACV, low-transaction.",batch:"Platform subscription + ~$0.03–$0.10/item markup. High-volume, low-margin.",instant:"Premium urgency fee + API; ~$0.20–$1.00/txn. Medium-volume, higher-margin.",wire:"Per-payment fee + exceptions + SLA; ~$5–$25/payment. Low-volume, high-value.",chips:"Wholesale, relationship-priced; value via liquidity analytics and netting choice.",xborder:"Flat fee + FX spread (bps). Often the strongest line — scales with count and value.",xlocal:"FX margin captured once + per-payout fee; structurally undercuts correspondent wires.",card:"1–2% rebate share + supplier-enablement. The biggest untapped B2B gap.",tokenized:"Enterprise subscription + implementation + shared-savings. Low-txn, high-ACV.",stablecoin:"Low per-transaction cost + FX/on-off-ramp margin. Complementary.",checks:"Defensive: high per-item + stop-pay fees + migration incentives. Declining line."};return m[r.fam];}
+function openDrawer(id){
+ const r=RAILS.find(x=>x.id===id);if(!r)return;
+ $('#drawerContent').innerHTML=`<div class="dr-h"><span class="fam-tag" style="background:${rgba(hexF(r.fam),.12)};color:${hexF(r.fam)};margin-bottom:10px"><span class="d" style="background:${hexF(r.fam)}"></span>${FAM[r.fam].name}</span><div style="font-size:22px;font-weight:700;letter-spacing:-.02em">${r.name}</div><div style="font-size:13px;color:var(--text-2);margin-top:3px">${r.net}</div><button class="dr-close" id="drClose"><svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="var(--text-2)" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+ <div class="dr-body"><div class="dr-sec"><p>${r.why}</p></div><div class="dr-attr"><div class="a"><div class="al">Speed / finality</div><div class="av">${r.speed}</div></div><div class="a"><div class="al">Per-item limit</div><div class="av">${r.lim}</div></div><div class="a"><div class="al">Geography</div><div class="av">${railGeo(r)}</div></div><div class="a"><div class="al">Currency</div><div class="av">${railCcy(r)}</div></div><div class="a"><div class="al">Availability</div><div class="av" style="text-transform:capitalize">${r.avail}</div></div><div class="a"><div class="al">Endpoints</div><div class="av" style="text-transform:capitalize">${r.endp.join(', ')}</div></div><div class="a"><div class="al">Request-for-Pay</div><div class="av">${r.rfp?'Supported':'—'}</div></div><div class="a"><div class="al">Confirmation of Payee</div><div class="av">${r.cop?'Supported':'—'}</div></div></div>
+ <div class="dr-sec"><h4>Benefits</h4>${r.ben.map(b=>`<div class="dr-ben"><svg viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${b}</span></div>`).join('')}</div>
+ <div class="dr-sec"><h4>Monetization</h4><p style="font-size:13px;color:var(--text-2)">${railMonet(r)}</p></div></div>`;
+ $('#drawer').classList.add('show');$('#drawerBg').classList.add('show');$('#drClose').addEventListener('click',closeDrawer);
+}
+function closeDrawer(){$('#drawer').classList.remove('show');$('#drawerBg').classList.remove('show');}
+function renderEngine(){
+ const flow=[{t:"Ingestion",d:"Normalise ERP/TMS/AP/payroll instructions to one canonical payment object.",c:"#3B82F6",i:"M4 7h16M4 12h16M4 17h10"},{t:"Pre-validation",d:"Account & payee checks, CoP, reachability, sanctions/AML, fraud scoring.",c:"#15C6A0",i:"M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"},{t:"Decision",d:"Gate → score → select on rules + live signals; auditable record.",c:"#5A5BF0",i:"M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2 2M16 16l2 2"},{t:"Execution",d:"Submit via rail connector; capture UETR; book FX where cross-currency.",c:"#F5A623",i:"M5 12h14M13 6l6 6-6 6"},{t:"Tracking",d:"Real-time status; on reject/timeout, fail over within policy.",c:"#8B5CF6",i:"M3 12a9 9 0 1018 0 9 9 0 00-18 0M12 7v5l3 3"},{t:"Reconcile",d:"Post to one ledger; reconcile fees/FX; feed outcomes back to tune weights.",c:"#37C5F0",i:"M4 4v6h6M20 20v-6h-6M20 9a8 8 0 00-14-3M4 15a8 8 0 0014 3"}];
+ const arrow=`<div class="farrow"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`;
+ $('#flowSteps').innerHTML=flow.map((f,k)=>`${k>0?arrow:''}<div class="fstep"><div class="fi" style="background:${f.c}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="${f.i}" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="ft">${f.t}</div><div class="fd">${f.d}</div></div>`).join('');
+ const layers=[["1","Canonical payment-intent model","Instructed & settlement amount, entities, account types, country pair, currencies, due-by, beneficiary preference, purpose codes, reversibility, remittance and approval needs — one object for every rail."],["2","Rail registry & capability catalogue","Per rail: currencies, footprint, direction, message standard, limit, window, cost, funding model, RfP/CoP/aliasing, recallability and certainty. Held as data so changing limits are configuration, not code."],["3","Decision engine","Hard rules first (corridor, sanctions, account structure, hours, limit, source of funds), then weighted scoring across cost, speed, certainty, reach, liquidity, data, repair risk and resilience by payment-class policy."],["4","Control plane","Sanctions screening, format validation, reachability checks, payee-name/pre-validation, duplicate & velocity limits, fraud heuristics, approvals — and stored route rationale for every decision."],["5","Observability & exception management","Payment state by milestone — accepted, funded, released, settled, failed, returned — with real-time status and automated fallback rather than end-of-day exception files."]];
+ $('#layerStack').innerHTML=layers.map(l=>`<div class="layer"><div class="ln">${l[0]}</div><div><div class="lt">${l[1]}</div><div class="ld">${l[2]}</div></div></div>`).join('');
+}
+function renderRevenue(){
+ const lines=[{n:"FX margin",k:"FX",c:"#8B5CF6"},{n:"Routing fees",k:"Routing",c:"#5A5BF0"},{n:"Card rebate share",k:"Rebate",c:"#FF5E8A"}];
+ const max=Math.max(1,...lines.map(l=>S.revByLine[l.k]));
+ $('#revBars').innerHTML=lines.map(l=>`<div class="brow"><div class="bl"><span class="bn">${l.n}</span><span class="bv">${money(S.revByLine[l.k])}</span></div><div class="btrk"><div class="bbar" style="width:${(S.revByLine[l.k]/max*100)||0}%;background:${l.c}"></div></div></div>`).join('')+`<div class="brow" style="margin-top:4px"><div class="bl"><span class="bn" style="font-weight:700">Total session revenue</span><span class="bv" style="color:var(--accent)">${money(S.revenue)}</span></div></div>`;
+ const buckets=[["Software subscription","Platform/SaaS access to the engine and connectors."],["Transaction markup","Per-item routing fee that varies by rail family and value delivered."],["Corridor / FX revenue","Basis-point spread on converted cross-border volume — the largest pool."],["Premium workflow","Urgency, RfP, tracking, exception handling and liquidity analytics."]];
+ $('#revBuckets').innerHTML=buckets.map(b=>`<div class="bucket"><div class="bt">${b[0]}</div><div class="bd">${b[1]}</div></div>`).join('');
+ const fams=[["xlocal","Cross-border local + FX","FX margin once + per-payout fee; undercuts wires"],["xborder","Cross-border wire","Flat fee + FX spread; scales with count & value"],["card","Card","1–2% rebate share + enablement; biggest untapped gap"],["instant","Instant A2A","Premium urgency fee; medium-volume, higher-margin"],["wire","RTGS / wire","~$5–$25/payment; low-volume, high-value"],["batch","Batch A2A","~$0.03–$0.10/item; high-volume, low-margin"],["tokenized","Tokenized deposits","Subscription + shared-savings; high-ACV"]];
+ $('#revRows').innerHTML=fams.map(f=>`<tr style="cursor:default"><td><span class="fam-tag" style="background:${rgba(hexF(f[0]),.12)};color:${hexF(f[0])}"><span class="d" style="background:${hexF(f[0])}"></span>${f[1]}</span></td><td style="color:var(--text-2)">${f[2]}</td><td class="mono" style="color:var(--accent);font-weight:650">${S.revByFam[f[0]]?money(S.revByFam[f[0]]):'—'}</td></tr>`).join('');
+}
+const VIEWS={console:["Routing Console","Submit a payment intent — the engine selects the optimal rail"],rails:["Rail Registry","Every rail the engine can route across"],engine:["Engine Architecture","Five layers, six steps, one explainable decision"],revenue:["Revenue","Monetizing the decision, not just the message"]};
+function switchView(v){$$('.nav-item').forEach(b=>b.classList.toggle('on',b.dataset.view===v));$$('.mtab').forEach(b=>b.classList.toggle('on',b.dataset.view===v));$$('.view').forEach(s=>s.classList.add('hidden'));$('#view-'+v).classList.remove('hidden');$('#vTitle').textContent=VIEWS[v][0];$('#vSub').textContent=VIEWS[v][1];$('.main').scrollTop=0;}
+function init(){
+ fillSelects();wireControls();renderPresets();renderMetrics();renderFamFilters();renderRailRows();renderEngine();renderRevenue();
+ $('#navRailCount').textContent=RAILS.length;
+ $('#routeBtn').addEventListener('click',doRoute);
+ $('#railSearch').addEventListener('input',renderRailRows);
+ $('#drawerBg').addEventListener('click',closeDrawer);
+ $$('.nav-item').forEach(b=>b.addEventListener('click',()=>switchView(b.dataset.view)));
+ $$('.mtab').forEach(b=>b.addEventListener('click',()=>switchView(b.dataset.view)));
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDrawer();});
+ setTimeout(()=>applyPreset(PRESETS[4]),400);
+}
+document.addEventListener('DOMContentLoaded',init);
+
+</script>
+<script>
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}
+</script>
+</body>
+</html>
